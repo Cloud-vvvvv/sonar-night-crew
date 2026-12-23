@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scout } from "../src/scout.mjs";
 import { applyFix } from "../src/fixer.mjs";
-import { LogChain, verifyChain } from "../src/logchain.mjs";
+import { LogChain, verifyChain, resolveRunLogPath } from "../src/logchain.mjs";
 import { loadState, saveState } from "../src/state.mjs";
 
 function fixture() {
@@ -60,4 +60,14 @@ test("import parser: adversarial input stays fast and finds nothing", () => {
   const t0 = Date.now();
   assert.equal(parseNamedImports(evil).length, 0);
   assert.ok(Date.now() - t0 < 1000, "parser must be linear-time");
+});
+test("resolveRunLogPath confines log path to runs/ (S8707)", () => {
+  const dir = fixture(); const runs = join(dir, "runs");
+  mkdirSync(join(runs, "r1"), { recursive: true });
+  writeFileSync(join(runs, "r1/log.jsonl"), "{}\n");
+  assert.equal(resolveRunLogPath("r1/log.jsonl", runs), join(runs, "r1/log.jsonl"));
+  assert.throws(() => resolveRunLogPath("../secret.jsonl", runs), /inside/);
+  assert.throws(() => resolveRunLogPath("../../etc/passwd", runs), /inside/);
+  assert.throws(() => resolveRunLogPath("/etc/passwd", runs), /inside/);
+  assert.throws(() => resolveRunLogPath(join(dir, "runs-evil/log.jsonl"), runs), /inside/);
 });
