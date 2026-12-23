@@ -7,7 +7,7 @@ export function runTests(target) {
   if (!existsSync(join(target, "test")) && !existsSync(join(target, "tests")))
     return { ran: false, ok: true, note: "no test dir; fix kept only if mechanical" };
   try {
-    const out = execFileSync("node", ["--test"], { cwd: target, timeout: 120000, encoding: "utf8" });
+    const out = execFileSync(process.execPath, ["--test"], { cwd: target, timeout: 120000, encoding: "utf8" });
     const pass = out.match(/pass (\d+)/)?.[1], fail = out.match(/fail (\d+)/)?.[1];
     return { ran: true, ok: true, pass: Number(pass ?? 0), fail: Number(fail ?? 0) };
   } catch (e) {
