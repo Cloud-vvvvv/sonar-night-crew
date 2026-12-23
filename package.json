@@ -1,0 +1,23 @@
+{
+  "name": "sonar-night-crew",
+  "version": "1.0.0",
+  "description": "Omega agent crew that does tech-debt chores overnight, fixes gated by tests and SonarQube",
+  "main": "index.js",
+  "scripts": {
+    "start": "node src/crew.mjs",
+    "test": "node --test",
+    "verify-log": "node scripts/verify-log.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@future-agi/omega-core": "^1.5.0",
+    "@future-agi/omega-memory": "^1.5.0",
+    "@future-agi/omega-sdk": "^1.5.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
+}
