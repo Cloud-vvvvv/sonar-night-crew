@@ -42,3 +42,22 @@ test("state round-trips atomically", () => {
   const s = loadState(p, "r1"); s.completed.push({ id: "x" }); saveState(p, s);
   assert.equal(loadState(p, "r1").completed.length, 1);
 });
+
+import { parseNamedImports, localName, countWord, stripTrailingWs } from "../src/imports.mjs";
+test("import parser: multiline, alias, quotes, no-semicolon", () => {
+  const text = "import {\n  a,\n  b as c\n} from 'node:fs'\nimport { d } from \"node:path\";\nconst important = 1;";
+  const found = parseNamedImports(text);
+  assert.equal(found.length, 2);
+  assert.equal(found[0].source, "'node:fs'");
+  assert.deepEqual(found[0].names.split(",").map(localName).filter(Boolean), ["a", "c"]);
+  assert.equal(found[1].source, '"node:path"');
+  assert.equal(countWord("c cc c", "c"), 2);
+  assert.equal(stripTrailingWs("x \t "), "x");
+  assert.equal(stripTrailingWs("x\r"), "x\r");
+});
+test("import parser: adversarial input stays fast and finds nothing", () => {
+  const evil = "import {".repeat(20000) + " ".repeat(20000);
+  const t0 = Date.now();
+  assert.equal(parseNamedImports(evil).length, 0);
+  assert.ok(Date.now() - t0 < 1000, "parser must be linear-time");
+});

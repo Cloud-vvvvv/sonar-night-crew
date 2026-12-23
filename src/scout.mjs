@@ -1,13 +1,14 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createHash } from "node:crypto";
+import { parseNamedImports, localName, countWord, hasTrailingWs } from "./imports.mjs";
 const SKIP = new Set(["node_modules", ".git", "runs", "dist", "coverage"]);
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (/\.(m?js|ts|json|md)$/.test(name)) out.push(p);
+    else if ([".js", ".mjs", ".ts", ".json", ".md"].some((ext) => name.endsWith(ext))) out.push(p);
   }
   return out;
 }
@@ -23,7 +24,7 @@ export function scout(target) {
     const text = readFileSync(file, "utf8");
     const lines = text.split("\n");
     lines.forEach((line, i) => {
-      if (/[ \t]+$/.test(line) && line.trim())
+      if (hasTrailingWs(line) && line.trim())
         findings.push({ id: fid("trailing-ws", rel, i + 1), kind: "trailing-ws", file: rel, line: i + 1, safe: true, detail: "trailing whitespace" });
       const todo = line.match(/\b(TODO|FIXME|HACK)\b[: ]?(.*)/);
       if (todo) findings.push({ id: fid("todo", rel, line.trim()), kind: "todo", file: rel, line: i + 1, safe: false, detail: line.trim().slice(0, 120) });
@@ -31,11 +32,11 @@ export function scout(target) {
     if (text.length && !text.endsWith("\n"))
       findings.push({ id: fid("final-newline", rel, ""), kind: "final-newline", file: rel, safe: true, detail: "missing final newline" });
     // unused named imports: import { a, b } from "..." where a never reappears
-    for (const m of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'][^"']+["'];?/g)) {
-      for (const raw of m[1].split(",")) {
-        const name = raw.trim().split(/\s+as\s+/).at(-1).trim();
+    for (const m of parseNamedImports(text)) {
+      for (const raw of m.names.split(",")) {
+        const name = localName(raw);
         if (!name) continue;
-        const uses = text.split(new RegExp(`\\b${name}\\b`)).length - 1;
+        const uses = countWord(text, name);
         if (uses <= 1)
           findings.push({ id: fid("unused-import", rel, name), kind: "unused-import", file: rel, safe: true, detail: `unused import ${name}`, name });
       }
