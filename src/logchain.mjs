@@ -1,5 +1,27 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { resolve, sep } from "node:path";
+
+// Path-traversal guard (Sonar S8707): a user-supplied log path must stay
+// inside the runs/ directory. Lexical check first, then realpath so a
+// symlink inside runs/ cannot point the reader outside it.
+export function resolveRunLogPath(input, runsDir = "runs") {
+  const base = resolve(runsDir);
+  const target = resolve(base, input);
+  // Allow "runs/<id>/log.jsonl" (relative to cwd) as well as "<id>/log.jsonl".
+  const cwdTarget = resolve(input);
+  const picked = cwdTarget.startsWith(base + sep) ? cwdTarget
+    : target.startsWith(base + sep) ? target : null;
+  if (!picked) throw new Error(`log path must be inside ${base}: ${input}`);
+  if (existsSync(picked)) {
+    const realBase = realpathSync(base);
+    const realTarget = realpathSync(picked);
+    if (!realTarget.startsWith(realBase + sep))
+      throw new Error(`log path escapes ${base} via symlink: ${input}`);
+    return realTarget;
+  }
+  return picked;
+}
 // Tamper-evident append-only log: every line hashes the previous line.
 // Faked logs = disqualification, so the chain + git history + Sonar
 // timestamps are the proof the 6h run really happened unattended.
